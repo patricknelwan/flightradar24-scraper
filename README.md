@@ -45,8 +45,8 @@ python scripts/compile_proto.py
 cp .env.example .env
 ```
 
-Point `.env` at your Kafka/Postgres, then run each component in its own
-terminal:
+Point `.env` at your existing Kafka/Postgres (defaults in `.env.example`), then
+run each component in its own terminal:
 
 ```sh
 fr24-producer
@@ -54,7 +54,18 @@ fr24-db-consumer
 fr24-sse-api
 ```
 
-Or run the whole stack with Docker:
+> [!IMPORTANT]
+> The pipeline uses whatever Kafka and PostgreSQL you already have running — it
+> does not start its own. Create the `live_flights` table in your database once:
+
+> ```sh
+> psql "$POSTGRES_DSN" -f migrations/001_init.sql
+> ```
+>
+> Daily partitions are then created automatically by the DB consumer.
+
+Or run all three components in containers with Docker (uses your existing
+Kafka/Postgres via `network_mode: host`):
 
 ```sh
 docker compose up --build

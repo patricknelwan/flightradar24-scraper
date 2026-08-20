@@ -13,6 +13,7 @@ import asyncpg
 from .config import Settings
 from .partitions import DEFAULT_TABLE, ensure_partitions
 from .schemas import FlightEvent
+from .topics import ensure_topic
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +111,7 @@ async def partition_worker(writer: DbWriter) -> None:
 
 
 async def consume(settings: Settings) -> None:
+    await ensure_topic(settings)
     writer = DbWriter(settings)
     await writer.start()
     worker = asyncio.create_task(partition_worker(writer))
@@ -156,7 +158,16 @@ async def _run(settings: Settings) -> None:
         except NotImplementedError:
             pass
     task = asyncio.create_task(consume(settings))
-    await stop.wait()
+    stop_task = asyncio.create_task(stop.wait())
+    done, _ = await asyncio.wait(
+        {task, stop_task}, return_when=asyncio.FIRST_COMPLETED
+    )
+    stop_task.cancel()
+    if task in done:
+        exc = task.exception()
+        if exc is not None:
+            logger.error("fatal error, exiting", exc_info=exc)
+            raise SystemExit(1) from exc
     task.cancel()
     try:
         await task

@@ -11,6 +11,7 @@ from . import pb
 from .client import BBox, LiveFeedClient
 from .config import Settings
 from .schemas import ExtraFlightInfo, FlightEvent, RecentPosition
+from .topics import ensure_topic, normalize_acks
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +92,7 @@ class Producer:
         self._kafka = aiokafka.AIOKafkaProducer(
             bootstrap_servers=settings.kafka_bootstrap_servers,
             client_id="fr24-producer",
-            acks=settings.kafka_acks,
+            acks=normalize_acks(settings.kafka_acks),
         )
         if settings.bbox:
             self._bboxes = [parse_bbox(settings.bbox)]
@@ -151,9 +152,19 @@ async def _run(settings: Settings) -> None:
             loop.add_signal_handler(sig, stop.set)
         except NotImplementedError:
             pass
+    await ensure_topic(settings)
     producer = Producer(settings)
     task = asyncio.create_task(producer.run())
-    await stop.wait()
+    stop_task = asyncio.create_task(stop.wait())
+    done, _ = await asyncio.wait(
+        {task, stop_task}, return_when=asyncio.FIRST_COMPLETED
+    )
+    stop_task.cancel()
+    if task in done:
+        exc = task.exception()
+        if exc is not None:
+            logger.error("fatal error, exiting", exc_info=exc)
+            raise SystemExit(1) from exc
     task.cancel()
     try:
         await task

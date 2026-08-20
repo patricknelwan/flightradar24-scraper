@@ -1,80 +1,21 @@
 services:
-  redpanda:
-    image: redpandadata/redpanda:v24.3.5
-    command:
-      - redpanda
-      - start
-      - --overprovisioned
-      - --smp
-      - "1"
-      - --memory
-      - 1G
-      - --node-id
-      - "0"
-      - --kafka-addr
-      - PLAINTEXT://0.0.0.0:29092,OUTSIDE://0.0.0.0:9092
-      - --advertise-kafka-addr
-      - PLAINTEXT://redpanda:29092,OUTSIDE://localhost:9092
-    ports:
-      - "9092:9092"
-      - "29092:29092"
-    healthcheck:
-      test: ["CMD", "rpk", "cluster", "health"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: fr24
-      POSTGRES_PASSWORD: fr24
-      POSTGRES_DB: fr24
-    ports:
-      - "5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./migrations:/docker-entrypoint-initdb.d
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fr24"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-
   producer:
     build: .
     command: fr24-producer
-    environment:
-      KAFKA_BOOTSTRAP_SERVERS: redpanda:29092
-      POSTGRES_DSN: postgresql://fr24:fr24@postgres:5432/fr24
-      FR24_SUBSCRIPTION_KEY: ${FR24_SUBSCRIPTION_KEY:-}
-      FR24_TOKEN: ${FR24_TOKEN:-}
-    depends_on:
-      redpanda:
-        condition: service_healthy
+    network_mode: host
+    env_file: .env
+    restart: unless-stopped
 
   db-consumer:
     build: .
     command: fr24-db-consumer
-    environment:
-      KAFKA_BOOTSTRAP_SERVERS: redpanda:29092
-      POSTGRES_DSN: postgresql://fr24:fr24@postgres:5432/fr24
-    depends_on:
-      redpanda:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
+    network_mode: host
+    env_file: .env
+    restart: unless-stopped
 
   sse-api:
     build: .
     command: fr24-sse-api
-    environment:
-      KAFKA_BOOTSTRAP_SERVERS: redpanda:29092
-    ports:
-      - "8080:8080"
-    depends_on:
-      redpanda:
-        condition: service_healthy
-
-volumes:
-  pgdata:
+    network_mode: host
+    env_file: .env
+    restart: unless-stopped

@@ -12,6 +12,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from .config import Settings
 from .schemas import FlightEvent
+from .topics import ensure_topic
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        await ensure_topic(settings)
         consumer = aiokafka.AIOKafkaConsumer(
             settings.kafka_topic,
             bootstrap_servers=settings.kafka_bootstrap_servers,
