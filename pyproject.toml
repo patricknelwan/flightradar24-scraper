@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fr24-pipeline"
+version = "0.1.0"
+description = "Scrape the Flightradar24 LiveFeed (gRPC-Web) into Kafka and Postgres"
+requires-python = ">=3.11"
+dependencies = [
+    "aiokafka>=0.11",
+    "asyncpg>=0.29",
+    "fastapi>=0.115",
+    "httpx[http2]>=0.27",
+    "protobuf>=5.27",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "sse-starlette>=2.1",
+    "uvicorn[standard]>=0.30",
+]
+
+[project.optional-dependencies]
+dev = [
+    "grpcio-tools>=1.62",
+    "curl_cffi>=0.7",
+]
+
+[project.scripts]
+fr24-producer = "fr24_pipeline.producer:main"
+fr24-db-consumer = "fr24_pipeline.db_consumer:main"
+fr24-sse-api = "fr24_pipeline.sse_api:main"
+fr24-partitions = "fr24_pipeline.partitions:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

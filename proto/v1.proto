@@ -1,0 +1,265 @@
+syntax = "proto3";
+
+package fr24.feed.api.v1;
+
+option optimize_for = SPEED;
+
+import "google/protobuf/field_mask.proto";
+
+enum RestrictionVisibility {
+    NOT_VISIBLE = 0;
+    PARTIALLY_VISIBLE = 1;
+    FULLY_VISIBLE = 2;
+}
+
+enum Service {
+    PASSENGER = 0;
+    CARGO = 1;
+    MILITARY_AND_GOVERNMENT = 2;
+    BUSINESS_JETS = 3;
+    GENERAL_AVIATION = 4;
+    HELICOPTERS = 5;
+    LIGHTER_THAN_AIR = 6;
+    GLIDERS = 7;
+    DRONES = 8;
+    GROUND_VEHICLES = 9;
+    OTHER_SERVICE = 10;
+    NON_CATEGORIZED = 11;
+}
+
+enum TrafficType {
+    NONE = 0;
+    GROUND_ONLY = 1;
+    AIRBORNE_ONLY = 2;
+    ALL = 3;
+}
+
+enum DataSource {
+    ADSB = 0;
+    MLAT = 1;
+    FLARM = 2;
+    FAA = 3;
+    ESTIMATED = 4;
+    SATELLITE = 5;
+    OTHER_DATA_SOURCE = 6;
+    UAT = 7;
+    SPIDERTRACKS = 8;
+    AUS = 9;
+    AIERON = 10;
+}
+
+enum Icon {
+    B738 = 0;
+    FGTR = 1;
+    ASW20 = 2;
+    C206 = 3;
+    C303 = 4;
+    LJ60 = 5;
+    Q300 = 6;
+    B736 = 7;
+    FOKKER100 = 8;
+    RJ85 = 9;
+    A320 = 10;
+    B757 = 11;
+    B767 = 12;
+    A3ST = 13;
+    MD11 = 14;
+    A330 = 15;
+    A343 = 16;
+    A346 = 17;
+    B777 = 18;
+    B747 = 19;
+    A380 = 20;
+    A225 = 21;
+    SI2 = 22;
+    EC = 23;
+    BALL = 24;
+    GRND = 25;
+    SLEI = 26;
+    DRON = 27;
+    SAT = 28;
+    ISS = 29;
+    CONC = 30;
+}
+
+enum Status {
+    NORMAL = 0;
+    BACKGROUND = 1;
+    EMERGENCY = 2;
+    NOT_AVAILABLE = 3;
+    LIVE = 4;
+}
+
+message EMSInfo {
+    int32 qnh = 1;
+    int32 amcp = 2;
+    int32 afms = 3;
+    int32 oat = 4;
+    int32 ias = 5;
+    int32 tas = 6;
+    int32 mach = 7;
+    int32 agps = 8;
+    int32 agpsdiff = 9;
+    int32 apflags = 10;
+    int32 wind_dir = 11;
+    int32 wind_speed = 12;
+    int32 rs = 13;
+}
+
+message Schedule {
+    int32 std = 1;
+    int32 etd = 2;
+    int32 atd = 3;
+    int32 sta = 4;
+    int32 eta = 5;
+    int32 ata = 6;
+    int32 progress_pct = 7;
+}
+
+message Route {
+    string from = 1;
+    string to = 2;
+    string diverted_to = 3;
+}
+
+message ExtraFlightInfo {
+    string flight = 1;
+    string reg = 2;
+    Route route = 3;
+    string type = 4;
+    int32 squawk = 5;
+    int32 vspeed = 6;
+    string age = 7;
+    int32 country_of_reg = 8;
+    Schedule schedule = 9;
+    int32 logo_id = 10;
+    int32 airspace = 11;
+    EMSInfo ems_info = 12;
+    uint32 icao_address = 14;
+    uint32 operated_by_id = 15;
+    bool squawk_availability = 16;
+    bool vspeed_availability = 17;
+    bool airspace_availability = 18;
+    string airspace_id = 19;
+}
+
+message SourceStats {
+    DataSource source = 1;
+    uint32 count = 2;
+}
+
+message Stats {
+    repeated SourceStats total_list = 1;
+}
+
+message RecentPosition {
+    int32 delta_lat = 1;
+    int32 delta_lon = 2;
+    uint32 delta_ms = 3;
+}
+
+message PositionBuffer {
+    repeated RecentPosition recent_positions_list = 1;
+}
+
+message Flight {
+    int32 flightid = 1;
+    float lat = 2;
+    float lon = 3;
+    int32 track = 4;
+    int32 alt = 5;
+    int32 speed = 6;
+    Icon icon = 7;
+    Status status = 8;
+    int32 timestamp = 9;
+    bool on_ground = 10;
+    string callsign = 11;
+    DataSource source = 12;
+    ExtraFlightInfo extra_info = 13;
+    PositionBuffer position_buffer = 14;
+    uint64 timestamp_ms = 15;
+}
+
+message LocationBoundaries {
+    float north = 1;
+    float south = 2;
+    float west = 3;
+    float east = 4;
+}
+
+message VisibilitySettings {
+    repeated DataSource sources_list = 1;
+    repeated Service services_list = 2;
+    TrafficType traffic_type = 3;
+    optional bool only_restricted = 4;
+}
+
+message Interval {
+    int32 min = 1;
+    int32 max = 2;
+}
+
+message AirportFilter {
+    string iata = 1;
+    int32 country_id = 2;
+    AirportFilterType type = 3;
+}
+
+enum AirportFilterType {
+    BOTH = 0;
+    INBOUND = 1;
+    OUTBOUND = 2;
+}
+
+message AirlineFilter {
+    string icao = 1;
+    AirlineFilterType type = 2;
+}
+
+enum AirlineFilterType {
+    PAINTED_AS = 0;
+    OPERATED_BY = 1;
+}
+
+message Filter {
+    repeated Interval altitude_ranges_list = 1;
+    repeated Interval speed_ranges_list = 2;
+    repeated AirlineFilter airlines_list = 3;
+    repeated string callsigns_list = 4;
+    repeated string radars_list = 5;
+    repeated string regs_list = 6;
+    repeated AirportFilter airports_list = 7;
+    repeated string flights_list = 8;
+    repeated string types_list = 9;
+    repeated Interval birth_year_ranges_list = 10;
+    repeated uint32 squawks_list = 11;
+    repeated AirportFilter origins_list = 12;
+    repeated AirportFilter destinations_list = 13;
+    repeated Service categories_list = 14;
+    repeated string airspaces_list = 15;
+}
+
+message LiveFeedRequest {
+    LocationBoundaries bounds = 1;
+    VisibilitySettings settings = 2;
+    repeated Filter filters_list = 3;
+    string fleets_list = 4;
+    bool highlight_mode = 5;
+    optional bool stats = 6;
+    optional int32 limit = 7;
+    optional int32 maxage = 8;
+    optional RestrictionVisibility restriction_mode = 9;
+    google.protobuf.FieldMask field_mask = 10;
+    repeated fixed32 selected_flight_ids_list = 11;
+}
+
+message LiveFeedResponse {
+    repeated Flight flights_list = 1;
+    Stats stats = 2;
+    repeated Flight selected_flight_list = 3;
+    uint64 server_time_ms = 4;
+}
+
+service Feed {
+    rpc LiveFeed(LiveFeedRequest) returns (LiveFeedResponse);
+}
