@@ -21,14 +21,24 @@ FR24 LiveFeed ──(poll bboxes every N s)──▶ [producer] ──▶ Kafka 
 The two consumers use **separate Kafka consumer groups** so each receives every
 message. Messages are JSON, one per aircraft, keyed by `flightid`.
 
+A second enrichment pipeline calls the `FlightDetails` RPC for live flights and
+writes the result to a `flight_details` table via a separate `flight.details`
+topic:
+
+```
+live.fr24 ─▶ [details-producer] ──FlightDetails RPC──▶ flight.details ─▶ [details-db-consumer] ─▶ flight_details
+```
+
 ## Components
 
-| Component       | Console command     | Notes                                                        |
-|-----------------|---------------------|--------------------------------------------------------------|
-| Producer        | `fr24-producer`     | Polls LiveFeed per bounding box, publishes one JSON msg/flight. |
-| DB consumer     | `fr24-db-consumer`  | Batches into `live_flights`, partitioned by day (UTC).       |
-| SSE API         | `fr24-sse-api`      | `GET /stream` SSE, `GET /state` latest snapshot.             |
-| Partitions      | `fr24-partitions`   | One-off: ensure daily partitions exist.                      |
+| Component               | Console command           | Notes                                                        |
+|-------------------------|---------------------------|--------------------------------------------------------------|
+| Producer                | `fr24-producer`           | Polls LiveFeed per bounding box, publishes one JSON msg/flight. |
+| DB consumer             | `fr24-db-consumer`        | Batches into `live_flights`, partitioned by day (UTC).       |
+| SSE API                 | `fr24-sse-api`            | `GET /stream` SSE, `GET /state` latest snapshot.             |
+| Partitions              | `fr24-partitions`         | One-off: ensure daily partitions exist.                      |
+| Details producer        | `fr24-details-producer`   | Watches live flights, calls `FlightDetails`, publishes `flight.details`. |
+| Details DB consumer     | `fr24-details-db-consumer`| Upserts `flight.details` into the `flight_details` table.    |
 
 ## Endpoints on the SSE API
 
@@ -60,6 +70,7 @@ fr24-sse-api
 
 > ```sh
 > psql "$POSTGRES_DSN" -f migrations/001_init.sql
+> psql "$POSTGRES_DSN" -f migrations/002_flight_details.sql
 > ```
 >
 > Daily partitions are then created automatically by the DB consumer.
@@ -87,10 +98,24 @@ NOTHING` makes re-delivered Kafka messages idempotent.
 - gRPC-Web framing: `0x00` + 4-byte big-endian length + serialized protobuf.
 - HTTP/2 is required (HTTP/1.1 returns `464`).
 - Anonymous access returns at most **4** requested fields and **1500** flights
-  per bounding box. Set `FR24_SUBSCRIPTION_KEY`/`FR24_TOKEN` (from an FR24
-  account) to raise the limits.
+  per bounding box. Authentication unlocks more fields (`squawk`, `vspeed`,
+  `age`, ...) and **2000** flights.
 - FR24 uses Cloudflare bot protection. If `httpx` requests are blocked, set
   `FR24_IMPERSONATE=1` to use `curl_cffi` with a Chrome TLS fingerprint.
+
+## Authentication
+
+Precedence:
+
+1. `FR24_TOKEN` (+ optional `FR24_SUBSCRIPTION_KEY`) — used as-is.
+2. `FR24_USERNAME` / `FR24_PASSWORD` — auto-login via the FR24 `user/login`
+   endpoint; the token is refreshed automatically before it expires.
+3. Otherwise — anonymous.
+
+The `FlightDetails` RPC is what provides `icao_address`, `squawk`, `vspeed`
+and full schedules; it is not subject to the LiveFeed 4-field mask. The
+`flight_details` table is a per-flight snapshot (PK `flightid`), upserted on
+each refresh.
 
 The vendored `proto/v1.proto` is wire-compatible with the FR24 schema
 (same field numbers/types) and is compiled into

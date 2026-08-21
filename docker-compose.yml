@@ -19,3 +19,17 @@ services:
     network_mode: host
     env_file: .env
     restart: unless-stopped
+
+  details-producer:
+    build: .
+    command: fr24-details-producer
+    network_mode: host
+    env_file: .env
+    restart: unless-stopped
+
+  details-db-consumer:
+    build: .
+    command: fr24-details-db-consumer
+    network_mode: host
+    env_file: .env
+    restart: unless-stopped

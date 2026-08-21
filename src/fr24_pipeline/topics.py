@@ -19,7 +19,8 @@ def normalize_acks(raw: str) -> int | str:
     return int(value)
 
 
-async def ensure_topic(settings: Settings) -> None:
+async def ensure_topic(settings: Settings, topic: str | None = None) -> None:
+    topic = topic or settings.kafka_topic
     admin = AIOKafkaAdminClient(
         bootstrap_servers=settings.kafka_bootstrap_servers,
         client_id="fr24-admin",
@@ -27,7 +28,7 @@ async def ensure_topic(settings: Settings) -> None:
     await admin.start()
     try:
         existing = await admin.list_topics()
-        if settings.kafka_topic in existing:
+        if topic in existing:
             return
         brokers = []
         if admin._client is not None and admin._client.cluster is not None:
@@ -39,7 +40,7 @@ async def ensure_topic(settings: Settings) -> None:
             await admin.create_topics(
                 [
                     NewTopic(
-                        settings.kafka_topic,
+                        topic,
                         num_partitions=NUM_PARTITIONS,
                         replication_factor=replication_factor,
                     )
@@ -47,11 +48,11 @@ async def ensure_topic(settings: Settings) -> None:
             )
             logger.info(
                 "created topic %s (partitions=%d, rf=%d)",
-                settings.kafka_topic,
+                topic,
                 NUM_PARTITIONS,
                 replication_factor,
             )
         except TopicAlreadyExistsError:
-            logger.debug("topic %s already exists", settings.kafka_topic)
+            logger.debug("topic %s already exists", topic)
     finally:
         await admin.close()
